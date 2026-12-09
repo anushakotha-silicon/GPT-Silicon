@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><title>GPT-Silicon runs</title><style>
+:root{--ink:#1d1d1f;--quiet:#6e6e73;--line:#e3e3e8;--bg:#fbfbfd;--good:#1a7f37;--bad:#c62828;--warn:#b26a00;--accent:#3b5bdb}
+*{box-sizing:border-box}body{font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg);margin:0}
+header{padding:20px 32px;border-bottom:1px solid var(--line);background:#fff}h1{font-size:20px;margin:0}
+header p{margin:4px 0 0;color:var(--quiet)}main{padding:24px 32px;max-width:1280px}
+h2{font-size:16px;margin:28px 0 10px}table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--quiet);font-size:12px;text-transform:uppercase;letter-spacing:.02em}
+td.num{text-align:right;font-variant-numeric:tabular-nums}a{color:var(--accent);text-decoration:none}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
+.ok{background:#e6f4ea;color:var(--good)}.bad{background:#fdecea;color:var(--bad)}.warn{background:#fff4e0;color:var(--warn)}
+.measured{color:var(--good)}.estimated{color:var(--warn)}.needs{color:var(--quiet)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:-1px}.tabs button{border:1px solid var(--line);background:#f2f2f5;padding:6px 14px;border-radius:8px 8px 0 0;cursor:pointer;font:inherit}
+.tabs button.on{background:#fff;border-bottom-color:#fff;font-weight:600}.seg{display:none}.seg.on{display:block}
+img.layout{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}small{color:var(--quiet)}
+</style></head>
+<body><header><h1>GPT-Silicon &middot; design runs</h1><p>Every run from spec or RTL to GDS on open-source tools. Compare floorplans,
+power, IR drop, coverage and product KPIs side by side.</p></header><main>
+<table><tr><th>Design</th><th>Run</th><th>Status</th><th>RTL iters</th><th>Floorplan</th><th>Util</th><th>Die mm2</th>
+<th>WNS ns</th><th>Power mW</th><th>IR % VDD</th><th>Coverage %</th><th>DRC</th><th>LVS</th><th>TOPS/W (est.)</th></tr><tr><td><a href='mac8/20261209-042153-fp-reuse/index.html'>mac8</a></td><td>20261209-042153-fp-reuse</td><td><span class="pill ok">tapeout_ready</span></td><td>&mdash;</td><td>reused</td><td class='num'>0.45</td><td class='num'>0.0151</td><td class='num'>8.19</td><td class='num'>0.44</td><td class='num'>0.005</td><td class='num'>100</td><td class='num'>0</td><td>Circuits match uniquely.</td><td class='num'>0.0874</td></tr><tr><td><a href='mac8/20261209-041510-u0.6-ddef-adef/index.html'>mac8</a></td><td>20261209-041510-u0.6-ddef-adef</td><td><span class="pill ok">tapeout_ready</span></td><td>&mdash;</td><td>new</td><td class='num'>0.6</td><td class='num'>0.0119</td><td class='num'>9.34</td><td class='num'>0.397</td><td class='num'>0.007</td><td class='num'>100</td><td class='num'>0</td><td>Circuits match uniquely.</td><td class='num'>0.0969</td></tr><tr><td><a href='mac8/20261209-041256-u0.3-ddef-adef/index.html'>mac8</a></td><td>20261209-041256-u0.3-ddef-adef</td><td><span class="pill ok">tapeout_ready</span></td><td>&mdash;</td><td>new</td><td class='num'>0.3</td><td class='num'>0.02131</td><td class='num'>8.91</td><td class='num'>0.402</td><td class='num'>0.005</td><td class='num'>100</td><td class='num'>0</td><td>Circuits match uniquely.</td><td class='num'>0.0957</td></tr><tr><td><a href='mac8/20261209-041112-agent/index.html'>mac8</a></td><td>20261209-041112-agent</td><td><span class="pill ok">tapeout_ready</span></td><td>2</td><td>new</td><td class='num'>0.45</td><td class='num'>0.0151</td><td class='num'>9.25</td><td class='num'>0.396</td><td class='num'>0.008</td><td class='num'>100</td><td class='num'>0</td><td>Circuits match uniquely.</td><td class='num'>0.0971</td></tr></table>
+</main></body></html>

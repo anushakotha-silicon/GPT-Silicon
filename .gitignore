@@ -1,0 +1,7 @@
+runs/
+site/
+__pycache__/
+*.egg-info/
+.venv/
+*.vcd
+obj_dir/

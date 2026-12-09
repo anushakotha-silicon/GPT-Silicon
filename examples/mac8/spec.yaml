@@ -1,0 +1,32 @@
+# Architecture spec: the only human-written input to the flow.
+name: mac8
+summary: >
+  8-bit unsigned multiply-accumulate unit, the smallest building block of a
+  matrix-multiply engine (the kind of unit Jalapeno-class accelerators tile).
+interface:
+  - {name: clk,   dir: in,  width: 1,  desc: "rising-edge clock"}
+  - {name: rst_n, dir: in,  width: 1,  desc: "active-low synchronous reset, clears acc and valid"}
+  - {name: clr,   dir: in,  width: 1,  desc: "when 1, acc <= a*b if en else 0 (start a new dot product)"}
+  - {name: en,    dir: in,  width: 1,  desc: "when 1, accumulate a*b this cycle"}
+  - {name: a,     dir: in,  width: 8,  desc: "unsigned operand"}
+  - {name: b,     dir: in,  width: 8,  desc: "unsigned operand"}
+  - {name: acc,   dir: out, width: 24, desc: "registered accumulator, wraps modulo 2^24"}
+  - {name: valid, dir: out, width: 1,  desc: "registered; 1 in the cycle after any en=1"}
+behaviour: |
+  Every rising clk edge:
+    if !rst_n:            acc <= 0, valid <= 0
+    else if clr:          acc <= en ? a*b : 0, valid <= en
+    else if en:           acc <= acc + a*b,   valid <= 1
+    else:                 acc unchanged,      valid <= 0
+  The full 16-bit product a*b must be used (no truncation).
+targets:
+  clock_period_ns: 20      # 50 MHz on SKY130 hd cells
+  max_area_um2: 20000
+  vdd: 1.8
+pdk: sky130A
+std_cell_library: sky130_fd_sc_hd
+product:
+  segment: ai_accelerator        # ai_accelerator | gpu | cpu | server | soc | automotive
+  assumptions:                   # anything not listed uses a labelled placeholder default
+    instances: 4096              # a 64x64 systolic array of this MAC
+    model_params_billion: 1.0
