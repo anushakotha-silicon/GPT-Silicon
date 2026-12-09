@@ -25,6 +25,7 @@ if {[info exists ::env(FLOORPLAN_DEF)] && $::env(FLOORPLAN_DEF) ne ""} {
     initialize_floorplan -utilization [expr {$util * 100}] -aspect_ratio $aspect \
         -core_space $margin -site unithd
     source $::env(TRACKS_TCL)
+    set_pin_length -hor_length 4 -ver_length 4
     place_pins -hor_layers met3 -ver_layers met2
     puts "GPTS_METRIC floorplan new"
 }
@@ -72,9 +73,9 @@ global_connect
 check_placement
 
 # ---- routing
-set_routing_layers -signal met1-met5 -clock met1-met5
+set_routing_layers -signal met1-$::env(TOP_ROUTE_LAYER) -clock met1-$::env(TOP_ROUTE_LAYER)
 global_route -guide_file $out/route.guide -congestion_iterations 50
-detailed_route -output_drc $out/route_drc.rpt -bottom_routing_layer met1 -top_routing_layer met5 -verbose 0
+detailed_route -output_drc $out/route_drc.rpt -bottom_routing_layer met1 -top_routing_layer $::env(TOP_ROUTE_LAYER) -verbose 0
 # post-route parasitics with OpenRCX
 define_process_corner -ext_model_index 0 X
 extract_parasitics -ext_model_file $::env(RCX_RULES)

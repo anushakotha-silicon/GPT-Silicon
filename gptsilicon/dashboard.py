@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 
 from .config import tool
+from .collateral import checklist
 from .kpis import SEGMENTS
 
 SEG_TITLES = {"ai_accelerator": "AI accelerator", "gpu": "GPU", "cpu": "CPU",
@@ -40,7 +41,7 @@ img.layout{width:100%;border:1px solid var(--line);border-radius:6px;background:
 
 
 def _pill(status: str) -> str:
-    cls = "ok" if status in ("tapeout_ready", True, "ok") else "warn" if status == "signoff_issues" else "bad"
+    cls = "ok" if status in ("tapeout_ready", "core_signoff_clean", True, "ok") else "warn" if status == "signoff_issues" else "bad"
     return f'<span class="pill {cls}">{html.escape(str(status))}</span>'
 
 
@@ -127,13 +128,28 @@ def _run_page(rec: dict, run_dir: Path, out: Path) -> None:
                     f"<h2>Product KPIs by segment</h2><div class='tabs'>{tabs}</div><div class='card'>{panes}</div>"
                     f"<h2>Assumptions behind estimated KPIs</h2><table><tr><th>Assumption</th><th>Value</th><th>Source</th></tr>{assumptions}</table>")
     knobs = html.escape(json.dumps(rec.get("knobs", {})))
+    tgz = Path(m.get("collateral", {}).get("archive") or "")
+    if tgz.exists():
+        shutil.copy(tgz, out / tgz.name)
+    for f in ("SIGNOFF_CHECKLIST.md", "DATASHEET.md"):
+        if (run_dir / "tapeout" / f).exists():
+            shutil.copy(run_dir / "tapeout" / f, out / f)
+    try:
+        checks = checklist(rec) if m.get("signoff") else []
+    except Exception:
+        checks = []
+    check_html = ("<h2>Tapeout signoff checklist</h2><table><tr><th>Check</th><th>Result</th><th>Evidence</th></tr>"
+                  + "".join(f"<tr><td>{html.escape(c)}</td><td>{_pill('ok' if ok else 'open')}</td><td><small>{html.escape(str(ev))}</small></td></tr>"
+                            for c, ok, ev in checks) + "</table>") if checks else ""
     page = f"""<!doctype html><html><head><meta charset="utf-8"><title>{rec['design']} {rec['id']}</title><style>{CSS}</style></head>
 <body><header><h1>{rec['design']} &middot; {rec['id']} {_pill(rec.get('status'))}</h1>
 <p><a href="../../index.html">All runs</a> &middot; floorplan {m.get('pnr', {}).get('floorplan', '?')} &middot; knobs {knobs}
-{f'&middot; <a href="{gds.name}">GDS</a>' if gds.exists() else ''}</p></header><main>
+{f'&middot; <a href="{gds.name}">GDS</a>' if gds.exists() else ''}
+{f'&middot; <a href="{tgz.name}">tapeout package</a> &middot; <a href="DATASHEET.md">datasheet</a>' if tgz.exists() else ''}</p></header><main>
 <div class="grid"><div class="card"><h2 style="margin-top:0">Layout</h2>
 {'<img class="layout" src="layout.png" alt="layout">' if has_png else '<small>No layout image.</small>'}</div>
 <div class="card"><h2 style="margin-top:0">IR drop map (VPWR)</h2>{ir}</div></div>
+{check_html}
 {seg_html}
 <h2>Flow steps</h2><table><tr><th>Step</th><th>Iter</th><th>Result</th><th>Details</th></tr>{steps}</table>
 </main><script>function show(s,b){{document.querySelectorAll('.seg').forEach(e=>e.classList.remove('on'));
@@ -160,14 +176,14 @@ def build(runs_root: Path, site: Path) -> Path:
                  f"<td class='num'>{_fmt((r.get('knobs') or {}).get('core_utilization'))}</td>"
                  f"<td class='num'>{_fmt(die / 1e6 if die else None)}</td><td class='num'>{_fmt(so.get('wns_ns'), 3)}</td>"
                  f"<td class='num'>{_fmt(so.get('power_total_w') * 1e3 if so.get('power_total_w') else None)}</td>"
-                 f"<td class='num'>{_fmt(so.get('ir_drop_worst_pct_vdd'))}</td><td class='num'>{_fmt(c.get('total_pct'))}</td>"
+                 f"<td class='num'>{_fmt(so.get('ir_drop_worst_pct_vdd'))}</td><td class='num'>{_fmt(c.get('total_pct'))}</td><td class='num'>{_fmt(m.get('dft', {}).get('coverage_pct'))}</td>"
                  f"<td class='num'>{_fmt(m.get('drc', {}).get('drc_violations'))}</td><td>{_fmt(m.get('lvs', {}).get('verdict'))}</td>"
                  f"<td class='num'>{_fmt(kp.get('TOPS per watt'))}</td></tr>")
     index = f"""<!doctype html><html><head><meta charset="utf-8"><title>GPT-Silicon runs</title><style>{CSS}</style></head>
 <body><header><h1>GPT-Silicon &middot; design runs</h1><p>Every run from spec or RTL to GDS on open-source tools. Compare floorplans,
 power, IR drop, coverage and product KPIs side by side.</p></header><main>
 <table><tr><th>Design</th><th>Run</th><th>Status</th><th>RTL iters</th><th>Floorplan</th><th>Util</th><th>Die mm2</th>
-<th>WNS ns</th><th>Power mW</th><th>IR % VDD</th><th>Coverage %</th><th>DRC</th><th>LVS</th><th>TOPS/W (est.)</th></tr>{rows}</table>
+<th>WNS ns</th><th>Power mW</th><th>IR % VDD</th><th>Coverage %</th><th>Fault cov %</th><th>DRC</th><th>LVS</th><th>TOPS/W (est.)</th></tr>{rows}</table>
 </main></body></html>"""
     (site / "index.html").write_text(index)
     print(f"dashboard: {site / 'index.html'} ({len(recs)} runs)")

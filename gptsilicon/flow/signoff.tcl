@@ -31,4 +31,10 @@ set_pdnsim_net_voltage -net VGND -voltage 0
 foreach net {VPWR VGND} {
     analyze_power_grid -net $net -outfile $out/ir_$net.csv -enable_em -em_outfile $out/em_$net.csv
 }
+
+# ---- tapeout collateral views
+write_sdf -corner default -divider . $out/$top.sdf
+write_timing_model -library_name ${top}_lib -cell_name $top $out/$top.lib
+write_abstract_lef $out/$top.lef
+puts "GPTS_METRIC collateral_views written"
 exit

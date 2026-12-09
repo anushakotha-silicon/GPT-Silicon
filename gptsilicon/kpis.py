@@ -58,7 +58,7 @@ def compute(metrics: dict, spec: dict) -> dict:
     period = spec["targets"]["clock_period_ns"]
     vdd = spec.get("targets", {}).get("vdd", 1.8)
 
-    pnr, so, syn, cov = (metrics.get(k, {}) for k in ("pnr", "signoff", "synth", "coverage"))
+    pnr, so, syn, cov = (metrics.get(k) or {} for k in ("pnr", "signoff", "synth", "coverage"))
     wns = so.get("wns_ns", pnr.get("wns_ns"))
     fmax_mhz = 1000.0 / (period - wns) if wns is not None and period - wns > 0 else None
     f_hz = 1e9 / period                                  # we run at the target clock
@@ -86,6 +86,8 @@ def compute(metrics: dict, spec: dict) -> dict:
         _kpi("Worst IR drop", so.get("ir_drop_worst_pct_vdd"), "% of VDD", "measured", "OpenROAD PSM, static"),
         _kpi("Max PDN segment current (EM)", so.get("em_max_current_a"), "A", "measured", "limit check needs PDK EM rules"),
         _kpi("Code coverage (line+toggle)", cov.get("total_pct"), "%", "measured", str(cov.get("by_type_pct", ""))),
+        _kpi("Stuck-at fault coverage", metrics.get("dft", {}).get("coverage_pct"), "%", "measured",
+             f"{metrics.get('dft', {}).get('pattern_count')} scan patterns, full scan"),
         _kpi("DRC violations", metrics.get("drc", {}).get("drc_violations"), "", "measured", "Magic full deck"),
         _kpi("LVS", metrics.get("lvs", {}).get("verdict"), "", "measured", "Netgen"),
         _kpi("Die cost (scaled product)", round(die_cost, 2) if die_cost else None, "USD", "estimated",
@@ -139,7 +141,8 @@ def compute(metrics: dict, spec: dict) -> dict:
     seg["automotive"] = [
         _kpi("Timing at hot corner", None, "ns", "needs", f"ss_100C liberty run at {a['mission_temp_c']} C mission profile"),
         _kpi("EM lifetime margin", None, "%", "needs", "PDK EM current limits"),
-        _kpi("Fault coverage (stuck-at)", None, "%", "needs", "scan insertion + ATPG (Fault / open ATPG)"),
+        _kpi("Fault coverage (stuck-at)", metrics.get("dft", {}).get("coverage_pct"), "%", "measured",
+             "automotive usually asks >= 99% stuck-at plus transition faults (not modelled yet)"),
         _kpi("ISO 26262 FMEDA / ASIL", None, "", "needs", "safety analysis; outside the open-source flow today"),
         _kpi("Code coverage", cov.get("total_pct"), "%", "measured"),
     ]

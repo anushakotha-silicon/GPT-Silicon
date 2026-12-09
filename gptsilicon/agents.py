@@ -77,7 +77,7 @@ class PDAgent:
     """Chooses physical design knobs; on retries it reads the previous metrics."""
     role = "pd"
     DEFAULTS = {"core_utilization": 0.45, "placement_density": 0.6,
-                "aspect_ratio": 1.0, "core_margin_um": 10}
+                "aspect_ratio": 1.0, "core_margin_um": 10, "top_routing_layer": "met5"}
 
     def __init__(self, llm: LLM):
         self.llm = llm
@@ -87,6 +87,6 @@ class PDAgent:
                   f"Synthesis result: {json.dumps(synth)}\n"
                   f"Earlier physical design attempts: {json.dumps(history)}\n"
                   "Choose OpenROAD knobs as one ```json block with keys core_utilization (0.2-0.8), "
-                  "placement_density (0.3-0.9), aspect_ratio, core_margin_um, reason.")
+                  "placement_density (0.3-0.9), aspect_ratio, core_margin_um, top_routing_layer (met3-met5), reason.")
         knobs = json.loads(_block(self.llm.complete(self.role, HOUSE_RULES, prompt), "json"))
         return {**self.DEFAULTS, **{k: v for k, v in knobs.items() if k in self.DEFAULTS or k == "reason"}}

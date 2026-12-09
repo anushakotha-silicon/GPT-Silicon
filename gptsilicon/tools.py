@@ -136,6 +136,7 @@ def place_and_route(netlist: Path, sdc: Path, top: str, knobs: dict, pdk: PDK, w
         "PL_DENSITY": str(knobs.get("placement_density", 0.6)),
         "ASPECT": str(knobs.get("aspect_ratio", 1.0)),
         "CORE_MARGIN": str(knobs.get("core_margin_um", 10)),
+        "TOP_ROUTE_LAYER": str(knobs.get("top_routing_layer", "met5")),
         "FLOORPLAN_DEF": str(floorplan_only(Path(knobs["floorplan_def"]), work / "floorplan_in.def"))
                          if knobs.get("floorplan_def") else "",
     }
@@ -177,6 +178,8 @@ def gds_and_drc(top: str, pdk: PDK, work: Path) -> dict:
             "gds": str(gds) if gds.exists() else None,
             "gds_bytes": gds.stat().st_size if gds.exists() else 0,
             "drc_violations": int(m["drc_count"]) if "drc_count" in m else None,
+            "rules": [l.strip() for l in (work / "magic_drc.rpt").read_text().splitlines() if l.strip()][:8]
+            if (work / "magic_drc.rpt").exists() else [],
             "errors": _first(out, r"Error|error", 5)}
 
 
@@ -231,19 +234,20 @@ def coverage(dut: Path, tb: Path, top: str, work: Path) -> dict:
 
 
 # ---------------------------------------------------------------- gate-level sim
-def gate_sim(netlist: Path, tb: Path, pdk: PDK, work: Path) -> dict:
-    gl = work / "gl"
+def gate_sim(netlist: Path, tb: Path, pdk: PDK, work: Path, extra: list[Path] | None = None,
+             name: str = "gl", passed: str = "TEST PASSED") -> dict:
+    gl = work / name
     gl.mkdir(exist_ok=True)
     v = pdk.cell_verilog
     rc, out = _run([tool("iverilog"), "-g2012", "-DFUNCTIONAL", "-DUNIT_DELAY=#1", "-o", str(gl / "gl.vvp"),
-                    str(v / "primitives.v"), str(v / f"{pdk.lib_name}.v"), str(netlist), str(tb)],
-                   work / "gl_compile.log", gl)
+                    str(v / "primitives.v"), str(v / f"{pdk.lib_name}.v"), str(netlist), str(tb),
+                    *map(str, extra or [])], work / f"{name}_compile.log", gl)
     if rc != 0:
         return {"ok": False, "errors": _first(out, r"error", 5)}
-    rc, out = _run([tool("vvp"), "-n", str(gl / "gl.vvp")], work / "gl_sim.log", gl, timeout=1800)
+    rc, out = _run([tool("vvp"), "-n", str(gl / "gl.vvp")], work / f"{name}_sim.log", gl, timeout=3600)
     vcd = gl / "tb.vcd"
-    return {"ok": "TEST PASSED" in out, "vcd": str(vcd) if vcd.exists() else None,
-            "summary": _first(out, r"TEST (PASSED|FAILED)", 1)}
+    return {"ok": passed in out and "FAILED" not in out, "vcd": str(vcd) if vcd.exists() else None,
+            "summary": _first(out, r"TEST (PASSED|FAILED)", 1), "mismatches": _first(out, r"MISMATCH", 5)}
 
 
 # ---------------------------------------------------------------- signoff analysis

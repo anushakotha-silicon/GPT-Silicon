@@ -12,9 +12,11 @@ floorplan every time the RTL changes.
 ```
 spec.yaml ─▶ architect + verif agents ─▶ RTL agent ⇄ lint + sim (Verilator, Icarus)
                                                   │ pass
-          floorplan library ┄┄reuse┄┄▶ place & route (OpenROAD) ⇄ PD agent ◀─ synth + coverage (Yosys)
+                  synth + coverage (Yosys) ─▶ DFT: scan insertion + ATPG
                                                   │
-     power / IR / EM (OpenROAD PSM) ─▶ GDS, DRC, LVS (Magic, Netgen) ─▶ KPI engine ─▶ dashboard website
+ floorplan library ┄┄reuse┄┄▶ place & route + GDS/DRC (OpenROAD, Magic) ⇄ PD agent
+                                                  │
+ gate-level + scan pattern sim ─▶ power / IR / EM ─▶ LVS ─▶ KPI engine ─▶ tapeout collateral ─▶ dashboard
 ```
 
 Design doc: [docs/DESIGN.md](docs/DESIGN.md).
@@ -22,7 +24,7 @@ Design doc: [docs/DESIGN.md](docs/DESIGN.md).
 ## What v0 does
 
 On the example spec ([examples/mac8/spec.yaml](examples/mac8/spec.yaml), an 8-bit MAC, the building
-block of a systolic matrix engine) one command runs, in about 100 s on 4 cores:
+block of a systolic matrix engine) one command runs, in about 3 minutes on 4 cores:
 
 | Step | Tool | Result on the example |
 | --- | --- | --- |
@@ -30,14 +32,34 @@ block of a systolic matrix engine) one command runs, in about 100 s on 4 cores:
 | RTL, rewritten until it passes | RTL agent + Verilator lint + Icarus | draft 1 truncated the product (2,142 mismatches), draft 2 passed |
 | Coverage | Verilator | 100% line and toggle |
 | Synthesis | Yosys + ABC, sky130_fd_sc_hd | 497 cells |
-| Floorplan, PDN, place, CTS, route | OpenROAD | 122.9 x 122.9 um, WNS +9.25 ns at 50 MHz, 0 route DRC |
-| Gate-level sim | Icarus + SKY130 cell models | passes the same testbench |
-| Power, IR drop, EM | OpenROAD (VCD activity, PSM) | 0.40 mW, worst IR drop 0.008% of VDD |
-| GDS, DRC, LVS | Magic, Netgen, KLayout | 0 DRC violations, LVS clean |
+| DFT on the gate-level netlist | built in: mux-D scan insertion + stuck-at ATPG | 25-flop scan chain, 47 patterns, 99.4% stuck-at fault coverage |
+| Floorplan, PDN, place, CTS, route | OpenROAD | 125.9 x 125.9 um, setup WNS +8.8 ns at 50 MHz, hold +0.37 ns |
+| GDS + DRC inside the PD loop | Magic | attempt 1: 3 met3 min-area errors; PD agent rerouted; attempt 2: 0 |
+| Gate-level sim | Icarus + SKY130 cell models | functional testbench passes; all 47 scan patterns pass through the real chain |
+| Power, IR drop, EM | OpenROAD (VCD activity, PSM) | 0.40 mW, worst IR drop 0.004% of VDD |
+| LVS | Netgen | Circuits match uniquely |
 | KPIs | built in | measured silicon metrics + estimated KPIs for 6 segments |
+| Tapeout collateral | built in | 27-file package + datasheet + signoff checklist (12 of 15 pass) |
 
 The example uses a **replay model** (stored answers in `examples/mac8/replay/`) so it runs with no
 API key and is reproducible. With a key, `--model anthropic` uses Claude (default `claude-opus-5-5`).
+
+## Tapeout collateral
+
+Every run that reaches signoff writes `runs/<design>/<run>/tapeout/` and a `.tar.gz` of it:
+
+| Folder | Contents |
+| --- | --- |
+| `gds/`, `lef/`, `def/` | final GDSII, abstract LEF for macro integration, routed DEF |
+| `netlist/` | post-route Verilog, powered Verilog (LVS), layout-extracted SPICE |
+| `timing/` | SDC, SPEF (OpenRCX), SDF, Liberty timing model of the block, setup and hold reports |
+| `signoff/` | Magic DRC by rule, LVS report, power report, IR drop and EM CSVs, synthesis stats |
+| `dft/` | scan chain order, ATPG patterns with expected responses, fault report, scan testbench |
+| `rtl/` | spec, final RTL, testbench |
+| top level | `DATASHEET.md`, `SIGNOFF_CHECKLIST.md`, `MANIFEST.json`, `SHA256SUMS` |
+
+Run status is `tapeout_ready` only when every checklist item passes. Antenna, density/fill and
+multi-corner timing are not run yet, so today's clean runs report `core_signoff_clean`.
 
 ## Install
 
@@ -80,7 +102,7 @@ Set `product.segment` and `product.assumptions` in the spec. Every KPI is tagged
 | CPU | MIPS (assumed IPC), MIPS/W, core area |
 | Server | wall power with PUE, perf per server, perf per TCO dollar |
 | SoC | active and leakage power, pJ/op, area |
-| Automotive | coverage today; hot-corner timing, EM lifetime, fault coverage, FMEDA listed as needed |
+| Automotive | code and stuck-at fault coverage today; hot-corner timing, EM lifetime, FMEDA listed as needed |
 
 Cost and scaling defaults (wafer cost, defect density, instance count) are placeholders: set your own.
 
@@ -93,6 +115,8 @@ gptsilicon/
   agents.py        architect, verif, RTL, PD agents (prompts + parsers)
   llm.py           replay and Claude backends, JSONL transcript for fine-tuning
   tools.py         wrappers: lint, sim, coverage, synth, PnR, gate sim, power/IR/EM, GDS/DRC, LVS
+  dft.py           scan insertion, stuck-at ATPG, scan pattern testbench
+  collateral.py    tapeout package, datasheet, signoff checklist, checksums
   kpis.py          segment KPIs and cost model
   dashboard.py     static website
   flow/            OpenROAD and Magic Tcl scripts
@@ -104,6 +128,7 @@ results/           v0 run records and the generated dashboard
 
 v0 skeleton. Tool builds are from early 2024 (OpenROAD 2.0-12381, Yosys 0.38, Magic 8.3.465).
 Not yet: live-model runs at scale, multi-corner STA, antenna and density fill checks, SRAM macros,
-scan/ATPG, EM limit checks against PDK rules. See the milestones in the design doc.
+deterministic ATPG (PODEM) and transition-fault patterns, EM limit checks against PDK rules.
+See the milestones in the design doc.
 
 Licence: Apache-2.0.

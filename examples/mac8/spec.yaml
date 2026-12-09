@@ -30,3 +30,5 @@ product:
   assumptions:                   # anything not listed uses a labelled placeholder default
     instances: 4096              # a 64x64 systolic array of this MAC
     model_params_billion: 1.0
+dft:
+  scan: true                     # mux-D scan insertion + stuck-at ATPG on the gate-level netlist
